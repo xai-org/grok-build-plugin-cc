@@ -23,6 +23,25 @@ test("splitRawArgumentString respects quotes and escapes", () => {
   assert.deepEqual(tokens, ["review", "--base", "main", "focus on auth", "keep going"]);
 });
 
+test("splitRawArgumentString keeps apostrophes in prose", () => {
+  assert.deepEqual(splitRawArgumentString("don't break the user's auth"), [
+    "don't", "break", "the", "user's", "auth"
+  ]);
+  assert.deepEqual(splitRawArgumentString("--base='feature branch' the quote \"never ends"), [
+    "--base=feature branch", "the", "quote", "\"never ends"
+  ]);
+});
+
+test("parseArgs preserves unknown dash-prefixed words after prompt text when enabled", () => {
+  const result = parseArgs(
+    ["--typo", "compare", "-O2", "vs", "-O3", "and", "--inline", "--wait"],
+    { booleanOptions: ["wait"], unknownMode: "warn", preserveUnknownAfterPositional: true }
+  );
+  assert.deepEqual(result.positionals, ["compare", "-O2", "vs", "-O3", "and", "--inline"]);
+  assert.deepEqual(result.unknown, ["--typo"]);
+  assert.deepEqual(result.options, { wait: true });
+});
+
 test("parseArgs throws when a value option is missing its value", () => {
   assert.throws(
     () =>

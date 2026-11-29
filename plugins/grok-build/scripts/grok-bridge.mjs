@@ -679,6 +679,7 @@ async function handleReviewCommand(argv, config) {
   const { options, positionals } = parseCommandInput(argv, {
     valueOptions: ["base", "scope", "model", "effort", "cwd"],
     booleanOptions: ["json", "background", "wait"],
+    preserveUnknownAfterPositional: true,
     aliasMap: {
       m: "model"
     }
@@ -737,6 +738,7 @@ async function handleTask(argv) {
   const { options, positionals } = parseCommandInput(argv, {
     valueOptions: ["model", "effort", "cwd", "prompt-file"],
     booleanOptions: ["json", "write", "resume-last", "resume", "fresh", "background"],
+    preserveUnknownAfterPositional: true,
     aliasMap: {
       m: "model"
     }

@@ -3,6 +3,7 @@ export function parseArgs(argv, config = {}) {
   const booleanOptions = new Set(config.booleanOptions ?? []);
   const aliasMap = config.aliasMap ?? {};
   const unknownMode = config.unknownMode ?? "positional";
+  const preserveUnknownAfterPositional = config.preserveUnknownAfterPositional ?? false;
   const options = {};
   const positionals = [];
   const unknown = [];
@@ -50,7 +51,7 @@ export function parseArgs(argv, config = {}) {
       if (unknownMode === "error") {
         throw new Error(`Unknown option --${rawKey}`);
       }
-      if (unknownMode === "warn") {
+      if (unknownMode === "warn" && !(preserveUnknownAfterPositional && positionals.length > 0)) {
         unknown.push(token);
         continue;
       }
@@ -79,7 +80,7 @@ export function parseArgs(argv, config = {}) {
     if (unknownMode === "error") {
       throw new Error(`Unknown option -${shortKey}`);
     }
-    if (unknownMode === "warn") {
+    if (unknownMode === "warn" && !(preserveUnknownAfterPositional && positionals.length > 0)) {
       unknown.push(token);
       continue;
     }
@@ -93,6 +94,7 @@ export function splitRawArgumentString(raw) {
   const tokens = [];
   let current = "";
   let quote = null;
+  let quoteOffset = 0;
   let escaping = false;
 
   for (const character of raw) {
@@ -116,8 +118,10 @@ export function splitRawArgumentString(raw) {
       continue;
     }
 
-    if (character === "'" || character === "\"") {
+    // Apostrophes inside words belong to the prose; an inline option value can still be quoted.
+    if (character === "\"" || (character === "'" && (!current || current.endsWith("=")))) {
       quote = character;
+      quoteOffset = current.length;
       continue;
     }
 
@@ -134,6 +138,10 @@ export function splitRawArgumentString(raw) {
 
   if (escaping) {
     current += "\\";
+  }
+
+  if (quote) {
+    current = current.slice(0, quoteOffset) + quote + current.slice(quoteOffset);
   }
 
   if (current) {
