@@ -207,6 +207,19 @@ test("critique forwards --model and --effort to grok", () => {
   assert.equal(argv[argv.indexOf("--effort") + 1], "medium");
 });
 
+test("critique preserves prose in a single slash-command argument", () => {
+  const { repo, binDir, pluginDataDir, fakeGrokLog } = setupReviewableRepo();
+  const focus = "don't change the user's comparison of -O2 vs -O3";
+  const result = run("node", [SCRIPT, "critique", `--wait ${focus}`], {
+    cwd: repo,
+    env: pluginDataEnv(pluginDataDir, binDir, { FAKE_GROK_LOG: fakeGrokLog })
+  });
+
+  assert.equal(result.status, 0, result.stderr);
+  const argv = lastFakeGrokArgv(fakeGrokLog);
+  assert.ok(argv[argv.indexOf("-p") + 1].includes(focus));
+});
+
 test("review rejects unsupported --effort values", () => {
   const { repo, binDir, pluginDataDir } = setupReviewableRepo();
 
