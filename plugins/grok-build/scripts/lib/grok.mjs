@@ -152,8 +152,16 @@ function emitProgress(onProgress, message, phase = null, extra = {}) {
   onProgress({ message, phase, ...extra });
 }
 
-function buildHeadlessArgs(prompt, options = {}) {
+export function grokMajorVersion(versionText) {
+  const text = String(versionText ?? "");
+  const match = text.match(/\bgrok\s+(\d+)\./i) ?? text.match(/\b(\d+)\.\d+\.\d+/);
+  return match ? Number(match[1]) : null;
+}
+
+export function buildHeadlessArgs(prompt, options = {}) {
   const args = [];
+  const cliMajor = options.cliMajor ?? null;
+  const useLegacyAgentFlag = cliMajor === null || cliMajor < 2;
 
   if (options.resumeSessionId) {
     args.push("-r", options.resumeSessionId);
@@ -168,8 +176,12 @@ function buildHeadlessArgs(prompt, options = {}) {
   if (options.cwd) {
     args.push("--cwd", options.cwd);
   }
-  if (options.agent) {
+  if (options.agent && useLegacyAgentFlag) {
     args.push("--agent", options.agent);
+  } else if (options.agent === "explore" && !useLegacyAgentFlag) {
+    // Grok Build CLI 2.x lists --agent, but the background service rejects it.
+    // Keep reviews read-only with the documented tool allowlist instead.
+    args.push("--tools", "Read,Grep,Glob", "--no-subagents");
   }
   if (options.permissionMode) {
     args.push("--permission-mode", options.permissionMode);
@@ -191,7 +203,7 @@ function buildHeadlessArgs(prompt, options = {}) {
   } else {
     args.push("--output-format", "plain");
   }
-  if (options.jsonSchema) {
+  if (options.jsonSchema && useLegacyAgentFlag) {
     const schemaText =
       typeof options.jsonSchema === "string" ? options.jsonSchema : JSON.stringify(options.jsonSchema);
     args.push("--json-schema", schemaText);
@@ -211,9 +223,11 @@ export function runHeadlessAgent(cwd, options = {}) {
     ? options.resumeSessionId
     : options.sessionId || (options.assignSessionId === false ? null : crypto.randomUUID());
 
+  const availability = getGrokAvailability(cwd, { binary, env: options.env });
   const args = buildHeadlessArgs(prompt, {
     ...options,
     cwd: options.cwd ?? cwd,
+    cliMajor: grokMajorVersion(availability.detail),
     sessionId: options.resumeSessionId || options.continueLast ? undefined : sessionId
   });
 
@@ -347,6 +361,24 @@ export function runImport(cwd, options = {}) {
   };
 }
 
+function unwrapCliJsonEnvelope(parsed) {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return parsed;
+  }
+  if (parsed.type !== "result") {
+    return parsed;
+  }
+  const inner = typeof parsed.result === "string" ? parsed.result : parsed.text;
+  if (typeof inner !== "string" || !inner.trim()) {
+    return parsed;
+  }
+  try {
+    return JSON.parse(inner);
+  } catch {
+    return parsed;
+  }
+}
+
 export function parseStructuredOutput(rawOutput, fallback = {}) {
   if (!rawOutput) {
     return {
@@ -362,7 +394,7 @@ export function parseStructuredOutput(rawOutput, fallback = {}) {
   try {
     return {
       ...fallback,
-      parsed: JSON.parse(text),
+      parsed: unwrapCliJsonEnvelope(JSON.parse(text)),
       parseError: null,
       rawOutput: text
     };
