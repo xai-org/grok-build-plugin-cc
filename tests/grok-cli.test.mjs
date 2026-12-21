@@ -5,9 +5,11 @@ import assert from "node:assert/strict";
 import { buildEnv, installFakeGrok } from "./fake-grok-fixture.mjs";
 import { makeTempDir } from "./helpers.mjs";
 import {
+  buildHeadlessArgs,
   buildReviewPrompt,
   getGrokAuthStatus,
   getGrokAvailability,
+  grokMajorVersion,
   parseStructuredOutput,
   resolveGrokBinary,
   runHeadlessAgent,
@@ -85,6 +87,48 @@ test("runImport parses session id from fake grok json output", () => {
 
   assert.equal(result.sessionId, "11111111-2222-4333-8444-555555555555");
   assert.equal(result.resumeCommand, "grok -r 11111111-2222-4333-8444-555555555555");
+});
+
+test("grokMajorVersion reads the CLI major from grok --version text", () => {
+  assert.equal(grokMajorVersion("grok 2.0.25 (d45bc0d81417, public 1.0.116) [unified]"), 2);
+  assert.equal(grokMajorVersion("grok 1.0.116"), 1);
+  assert.equal(grokMajorVersion("grok 0.2.83-fake"), 0);
+});
+
+test("CLI 2.x review args drop --agent and --json-schema", () => {
+  const args = buildHeadlessArgs("Review the provided repository changes.", {
+    agent: "explore",
+    sandbox: "read-only",
+    alwaysApprove: true,
+    outputFormat: "json",
+    jsonSchema: { type: "object" },
+    cliMajor: 2
+  });
+
+  assert.equal(args.includes("--agent"), false);
+  assert.equal(args.includes("--json-schema"), false);
+  assert.deepEqual(args.slice(args.indexOf("--tools"), args.indexOf("--tools") + 2), ["--tools", "Read,Grep,Glob"]);
+  assert.equal(args.includes("--no-subagents"), true);
+});
+
+test("CLI 1.x review args keep --agent explore", () => {
+  const args = buildHeadlessArgs("Review the provided repository changes.", {
+    agent: "explore",
+    cliMajor: 1
+  });
+  assert.deepEqual(args.slice(args.indexOf("--agent"), args.indexOf("--agent") + 2), ["--agent", "explore"]);
+  assert.equal(args.includes("--tools"), false);
+});
+
+test("parseStructuredOutput unwraps the CLI 2.x result envelope", () => {
+  const parsed = parseStructuredOutput(
+    JSON.stringify({
+      type: "result",
+      result: '{"verdict":"approve","summary":"ok","findings":[],"next_steps":[]}'
+    })
+  );
+  assert.equal(parsed.parseError, null);
+  assert.equal(parsed.parsed.verdict, "approve");
 });
 
 test("parseStructuredOutput extracts fenced JSON", () => {

@@ -76,6 +76,8 @@ Runs:
 grok -p <prompt> --agent explore --permission-mode plan --sandbox read-only --cwd <ws> --output-format plain
 ```
 
+On Grok Build CLI 2.x the background service rejects `--agent`, so review and critique use `--tools Read,Grep,Glob --no-subagents` instead. Critique still asks for JSON in the prompt, because `--json-schema` is not applied on Cursor-managed inference.
+
 Optional: pass `--model` / `--effort` (`low`|`medium`|`high`). If omitted, Grok chooses defaults.
 
 ### `/grok-build:critique`

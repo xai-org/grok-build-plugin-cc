@@ -9,7 +9,7 @@ import { writeExecutable } from "./helpers.mjs";
  * @param {string} binDir directory that will be prepended to PATH
  * @param {"default"|"not-logged-in"|"fail-print"|"import-ok"} scenario
  */
-export function installFakeGrok(binDir, scenario = "default") {
+export function installFakeGrok(binDir, scenario = "default", version = "0.2.83-fake") {
   fs.mkdirSync(binDir, { recursive: true });
   const scriptPath = path.join(binDir, "grok");
 
@@ -42,7 +42,7 @@ if (argv[0] === "version" || argv[0] === "--version" || argv[0] === "-V") {
   if (hasFlag("--json")) {
     process.stdout.write(JSON.stringify({ currentVersion: "0.2.83-fake", channel: "test" }) + "\\n");
   } else {
-    process.stdout.write("grok 0.2.83-fake\\n");
+    process.stdout.write("grok " + ${JSON.stringify(version)} + "\\n");
   }
   process.exit(0);
 }
