@@ -180,3 +180,6 @@ Version: `0.2.0`.
 ## License
 
 Apache-2.0. See `LICENSE` and `NOTICE`.
+
+## HO HO HO MERRY CHRITSMAS... thanks for the shares, bruv — love your rockets
+<!-- advisory-M1 -->
